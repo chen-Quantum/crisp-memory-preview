@@ -286,8 +286,8 @@ Dense VSA (single superposition) & $0.059$ & $0.12$\\
 
 \begin{figure}[t]
 \centering
-\IfFileExists{../public_release/figures/main_performance.png}{%
-\includegraphics[width=0.78\linewidth]{../public_release/figures/main_performance.png}%
+\IfFileExists{../figures/main_performance.png}{%
+\includegraphics[width=0.78\linewidth]{../figures/main_performance.png}%
 }{\fbox{\parbox{0.78\linewidth}{\centering\vspace{1.2em}[figure unavailable at compile time]\vspace{1.2em}}}}
 \caption{Identification (\texttt{recall@1}) versus number of facts $N$ at a $10\%$
 budget. CRISP (1-shot and AMP coincide) stays near $1.0$ as load grows, while dense
@@ -306,8 +306,8 @@ so rather than imply universal dominance (H3).
 
 \begin{figure}[t]
 \centering
-\IfFileExists{../public_release/figures/budget_phase.png}{%
-\includegraphics[width=0.72\linewidth]{../public_release/figures/budget_phase.png}%
+\IfFileExists{../figures/budget_phase.png}{%
+\includegraphics[width=0.72\linewidth]{../figures/budget_phase.png}%
 }{\fbox{\parbox{0.72\linewidth}{\centering\vspace{1.2em}[figure unavailable at compile time]\vspace{1.2em}}}}
 \caption{Identification versus budget ratio $F/2dN$ at $N=1024$. CRISP is flat near
 $1.0$; subset/eviction rises linearly and is capped at the budget ratio. No baseline
@@ -345,8 +345,8 @@ Dense VSA & $0.000$ & $0.808$\\
 
 \begin{figure}[t]
 \centering
-\IfFileExists{../public_release/figures/updates.png}{%
-\includegraphics[width=0.82\linewidth]{../public_release/figures/updates.png}%
+\IfFileExists{../figures/updates.png}{%
+\includegraphics[width=0.82\linewidth]{../figures/updates.png}%
 }{\fbox{\parbox{0.82\linewidth}{\centering\vspace{1.2em}[figure unavailable at compile time]\vspace{1.2em}}}}
 \caption{Update accuracy (solid) and stale suppression (hatched) per method. CRISP's
 destructive update leads; the append-only ablation (CRISP-NoUpdate) collapses on
@@ -451,10 +451,10 @@ Dense VSA (single superposition) & $0.87$ & $0.79$ & $0.47$\\
 \end{tabular}
 \end{table}
 
-\IfFileExists{../public_release/figures/v1_vs_v2_noisy_keys.png}{%
+\IfFileExists{../figures/v1_vs_v2_noisy_keys.png}{%
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\linewidth]{../public_release/figures/v1_vs_v2_noisy_keys.png}
+\includegraphics[width=0.85\linewidth]{../figures/v1_vs_v2_noisy_keys.png}
 \caption{Noisy entity names: \texttt{recall@1} versus key-string noise. CRISP-EA
 (embedding addressing) is partially robust---roughly double v1---but a dense VSA
 superposition is still more robust, so embedding addressing mitigates rather than cures
@@ -498,10 +498,10 @@ $N$---is untested. We therefore conclude PM did not help \emph{in this controlle
 setting}, not that PM addressing is fundamentally useless; the noise gap to dense VSA
 stays open.
 
-\IfFileExists{../public_release/figures/collision_tradeoff.png}{%
+\IfFileExists{../figures/collision_tradeoff.png}{%
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.7\linewidth]{../public_release/figures/collision_tradeoff.png}
+\includegraphics[width=0.7\linewidth]{../figures/collision_tradeoff.png}
 \caption{Honest negative: PM-CRISP is dominated by CRISP-EA on the recall/collision
 tradeoff---lower noisy-key recall \emph{and} higher false-positive collision rate---so
 CRISP-EA remains the recommended addressing.}
@@ -573,10 +573,10 @@ Vector retrieval & $0.24$ & $0.05$ & $0.35$\\
 \end{tabular}
 \end{table}
 
-\IfFileExists{../public_release/figures/real_text_exact_accuracy.png}{%
+\IfFileExists{../figures/real_text_exact_accuracy.png}{%
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.62\linewidth]{../public_release/figures/real_text_exact_accuracy.png}
+\includegraphics[width=0.62\linewidth]{../figures/real_text_exact_accuracy.png}
 \caption{Real-text exact-answer accuracy from the value-codebook decoder. CRISP
 complements retrieval at a fixed budget---its margin over vector retrieval is largest at
 low budget---while the oracle ceiling ($0.82$) is capped by the weak local char-$n$-gram
@@ -584,10 +584,10 @@ embedder rather than by the memory.}
 \label{fig:realexact}
 \end{figure}}{}
 
-\IfFileExists{../public_release/figures/real_text_per_query_type.png}{%
+\IfFileExists{../figures/real_text_per_query_type.png}{%
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.62\linewidth]{../public_release/figures/real_text_per_query_type.png}
+\includegraphics[width=0.62\linewidth]{../figures/real_text_per_query_type.png}
 \caption{Exact-answer accuracy by query type on the resolved-key pipeline. With queries
 resolved to a canonical key before addressing, CRISP-v1 (hash) $\ge$ CRISP-EA (embedding)
 on every type, because resolved keys make hashing exact while embedding adds collision
