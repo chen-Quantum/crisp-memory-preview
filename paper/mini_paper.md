@@ -1,7 +1,7 @@
 # CRISP: Cancellation-based Recall In Sparse suPerposition
 ### a fixed-budget, update-aware key–value fact memory that complements retrieval, with situational hash/embedding addressing
 
-*May 2026*
+**Chen Gadi**  ·  *May 2026*
 
 ## Abstract
 
