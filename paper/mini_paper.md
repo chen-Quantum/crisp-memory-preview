@@ -39,9 +39,6 @@ decoding; the *weakest* is the iterative-cancellation decoder. CRISP is therefor
 to all LLM memory*, and the clear next step is a semantic embedder, larger scale, and a
 real-text benchmark on a live model (Section 6).
 
-> **CRISP is a prototype with controlled evidence, not a finished system; it makes no
-> state-of-the-art claim and is not a new physical or learning law.**
-
 ## 1. Introduction
 
 Memory for LLM-like systems sits between two extremes. *Store-everything* schemes — a

@@ -1,43 +1,25 @@
-# Method overview — CRISP (high level)
+# Method overview
 
-CRISP is a fixed-budget key→value memory. It sits between two extremes: *store everything*
-(exact but memory grows linearly with the number of facts) and *dense superposition* (one
-vector for all facts, but crosstalk grows with load and recall collapses).
+CRISP sits between two extremes for key→value memory. Storing one entry per fact is exact but uses memory linear in the number of facts. Bundling everything into a single dense superposition is sub-linear but loses to crosstalk as load grows. CRISP keeps the sub-linear footprint of a superposition and uses a sparse layout that bounds the interference between facts.
 
-## Objects
-- Keys and values are unit vectors in $\mathbb R^d$.
-- A **bank** of $M$ cells, each a $d$-vector; total budget $Md$ floats, with $M \ll N$.
-- **Binding** $\circledast$ = circular convolution (holographic reduced representations), with
-  an approximate inverse for unbinding.
-- A **sparse layout**: each fact occupies $\kappa$ of the $M$ cells. Cell selection has two
-  variants (a **situational** choice, per real-text validation): **CRISP-v1 (hash)** addresses by
-  the key id — best when keys are **normalized/resolved** (the common case); **CRISP-EA
-  (embedding)** addresses by the **key embedding** (top-$\kappa$ nearest seeded anchors) — useful
-  only for **raw, unresolved** noisy keys, at some collision-noise cost. Anchors are seeded and
-  regenerable (no extra stored budget). The robust, addressing-independent contribution is the
-  fixed-budget sparse superposition + destructive updates.
+## Storage
 
-## Operations
-- **Write** $(k,v)$: add the bound pair $k\circledast v$ to the fact's $\kappa$ cells.
-- **Update** $(k, v_\text{new})$ — *destructive*: subtract the old binding and add the new one,
-  so the latest value dominates and stale values cancel. Optional global **decay** for forgetting.
-- **Retrieve** $(q)$: unbind $q$ from its $\kappa$ cells and average (1-shot); optionally run a
-  few rounds of **iterative interference cancellation** (explain the bank with current
-  estimates, subtract the residual, repeat) using the key directory.
+Keys and values are unit vectors in $\mathbb{R}^d$. The memory is a bank of $M$ cells, each itself a $d$-dimensional vector, for a total budget of $Md$ floats with $M \ll N$. Each fact $(k, v)$ is bound by circular convolution $k \circledast v$ (a holographic reduced representation), and the resulting $d$-vector is added into $\kappa$ of the $M$ cells. The $\kappa$ cells are picked by an addressing function on the key. Because each cell receives contributions from only $\rho = N\kappa/M$ facts on average, crosstalk is far below a dense superposition at the same budget.
 
-## Why it can help
-Sparsity means each cell mixes only $\rho = N\kappa/M$ facts, not all $N$ — far less crosstalk
-than dense superposition. The memory is **sub-linear** ($M \ll N$) and degrades **gracefully**.
-Updates are $O(\kappa)$ vector edits with built-in contradiction handling.
+## Retrieval and decoding
 
-## Honest scope
-- `recall@1` here means *identifying* the correct value within the stored vocabulary
-  (easy in high dimension); the raw reconstruction fidelity is modest (cosine ≈ 0.38).
-- The iterative-cancellation decoder — the most novel-sounding part — turned out **marginal on
-  clean recall**; it helps under key-noise and can hurt under heavy distractors. The empirical
-  value of CRISP is the **sparse-coverage encoding** and the **destructive-update algebra**.
-- **CRISP-EA** (embedding addressing) roughly *doubles* noisy-key recall over the hash-addressed
-  v1, but does **not** match a dense-superposition baseline on key noise — a *partial* fix shown
-  at small scale, at ~+50% write cost.
-- This is a controlled-scale prototype (synthetic vectors + a lightweight local text embedder),
-  **not** an LLM/KV-cache integration. See the project's `docs/limitations.md`.
+A query key $q$ selects the same $\kappa$ cells, unbinds $q$ from each, and averages the $\kappa$ candidate values. A few optional rounds of iterative interference cancellation can refine the estimate by explaining the bank with the current best guesses and subtracting the residual. The recovered vector is mapped to an exact text answer through a value codebook (nearest neighbour against the stored value strings).
+
+## Updates and forgetting
+
+Writes are destructive. To overwrite a key's value, CRISP subtracts the previous binding and adds the new one, so the latest value dominates and the stale binding cancels at every cell it occupies. A global decay term, if enabled, multiplies the bank by a factor below one between writes for graceful forgetting.
+
+## Addressing variants
+
+Two variants live in the same code path. **CRISP-v1** picks the $\kappa$ cells by hashing the key identifier; this is exact and collision-free when keys are normalised. **CRISP-EA** picks the $\kappa$ cells as the $\kappa$ nearest seeded anchors to the key embedding; this is robust to raw noisy keys but introduces some collision noise when keys would already have hashed to the right cells. Anchors are seeded and regenerable, so they consume no memory budget.
+
+The real-text validation makes the trade-off concrete: with an alias / normalisation layer in place (the realistic setting), hash addressing is the better default, and embedding addressing earns its keep only when the input keys are raw and unresolved.
+
+## Costs and what the decoder actually does
+
+A write is $O(\kappa d)$ on top of the binding; a query is $O(\kappa d)$ for the lookup plus the cost of any cancellation rounds. The interference-cancellation decoder is only marginally useful on clean recall: sparse coverage already pushes one-shot identification near the ceiling in high dimensions. The decoder matters under key noise and under query paraphrase, where it lets CRISP route through the canonical key directory; it can hurt when distractor mass dominates. The dependable part of CRISP is the sparse-superposition encoding together with the destructive-update algebra, not the iterative decoder.

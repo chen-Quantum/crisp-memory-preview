@@ -1,15 +1,5 @@
 # Notice
 
-This is an **open research preview** of a prototype memory mechanism (CRISP). It is shared for
-discussion and reproduction.
+This repository is an open research preview of CRISP. It is shared so that others can read the method, reproduce the numbers, and build on the ideas. The included results were produced by the experiment scripts in this repository; their scope and known weaknesses are described in `LIMITATIONS.md` and in the paper.
 
-- **Status:** prototype with controlled, synthetic-scale evidence. Not a product, not a
-  benchmark result on a real model, and **not** a state-of-the-art or "first ever" claim.
-- **Honesty:** the figures and numbers are produced from the included experiment sweep; known
-  weaknesses and negative results (e.g., the iterative-cancellation decoder being marginal on
-  clean recall) are reported alongside the positive ones.
-- **No warranty.** Provided "as is", without warranty of any kind.
-- **Reproduction:** the prototype is pure-NumPy with a local text embedder; no paid APIs, no
-  private data, deterministic seeds.
-
-For collaboration or questions, please get in touch.
+The code is provided as is, without warranty of any kind. For questions or collaboration, please open an issue.

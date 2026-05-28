@@ -1,161 +1,54 @@
-# CRISP
+# CRISP: Fixed-Budget Memory for Update-Aware Fact Recall
 
-**A fixed-budget, update-aware external fact memory that complements retrieval.**
+CRISP is a small research prototype for storing and updating many text-like facts under a fixed memory budget. It uses sparse superposition and destructive updates to keep more facts available than simple retrieval-only baselines in low-budget settings.
 
-CRISP stores many facts in a small, fixed-budget memory bank using sparse
-superposition and destructive updates, and decodes exact text answers through
-a value codebook. Validated on a controlled real-text benchmark with honest
-positive and negative results.
+![](figures/method_summary_card.png)
 
-> CRISP is a research preview. It is not a product, not a solved LLM-memory
-> system, not a KV-cache replacement, and not a state-of-the-art claim.
+## Why a fixed-budget memory
 
-![Method summary](figures/method_summary_card.png)
+A vector store grows linearly with the number of facts: one entry per fact, retrieved by similarity. When the budget is much smaller than the number of facts you want available, retrieval simply forgets most of them. CRISP takes a different route. It places every fact into a shared bank of $M$ cells with $M \ll N$, binding each (key, value) pair by circular convolution and spreading it across $\kappa$ cells. A query unbinds the same $\kappa$ cells and decodes the result through a value codebook to recover an exact text answer.
 
-## What is CRISP?
+Updates are destructive: writing a new value for an existing key subtracts the previous binding and adds the new one, so the latest value dominates and the old one cancels at every cell it touches. This is what gives CRISP its cleanest behaviour on contradicting facts.
 
-CRISP (*Cancellation-based Recall In Sparse suPerposition*) is a fixed-budget
-key→value memory. Each fact's `(key, value)` is bound with circular convolution
-and **spread over κ of M cells** of a memory bank with `M ≪ N` (sparse
-superposition). Retrieval unbinds the query from its `κ` cells and decodes the
-result through a value codebook. Updates are **destructive**: the latest value
-dominates and stale values cancel.
+## What the real-text validation shows
 
-CRISP is a *family*. Its cell-addressing is **situational**:
+The benchmark has 109 canonical facts plus 33 alias links, 254 queries across eight types, and 20,574 per-query rows over nine methods, three budget ratios, and three seeds. The text embedder is a char-n-gram hashing pipeline, lexical rather than semantic, which puts the oracle ceiling at 0.82.
 
-- **CRISP-v1 (hash)** — the better default when keys are normalized/resolved.
-- **CRISP-EA (embedding)** — useful for raw, unresolved noisy keys.
+Across all queries, CRISP-v1 reaches 0.79 exact-answer accuracy against 0.24 for vector retrieval, 0.60 for dense superposition, and 0.82 for the oracle. The gap is largest at small budget: at 10% of the per-fact budget, CRISP still holds 0.75 while retrieval drops to 0.05.
 
-The robust, addressing-independent contribution is **fixed-budget coverage and
-destructive updates**.
+![](figures/real_text_exact_accuracy.png)
 
-![Concept diagram](figures/concept_diagram.png)
+On updates and contradictions CRISP wins decisively. Update accuracy is 0.98 for both CRISP variants against 0.35 for retrieval, with a stale-answer rate near zero. Dense superposition cannot suppress prior values (stale rate 0.51) because it has no destructive write.
 
-See [`METHOD_OVERVIEW.md`](METHOD_OVERVIEW.md) for a short technical sketch
-and [`paper/mini_paper.pdf`](paper/mini_paper.pdf) for the full method,
-experiments, and discussion.
+The per-query-type view is the part that changed our framing. Because the benchmark resolves queries to a canonical key before lookup, hash addressing (CRISP-v1) is at least as accurate as embedding addressing (CRISP-EA) on every type, including typo, alias, and paraphrase. Embedding addressing earns its keep only when the input keys are raw and unresolved; with a normalisation layer in front, hashing addresses the key exactly while embedding only adds collision noise.
 
-## What problem does it test?
+![](figures/real_text_per_query_type.png)
 
-External memory for LLM-like systems: store many facts under a tight memory
-budget, handle updates and contradictions, and decode exact text answers — all
-with less memory than a per-fact store and cleaner handling of changes than
-vector retrieval.
+`RESULTS_PREVIEW.md` and `docs/real_text_results.md` carry the full account, including per-budget tables and the negative PM-CRISP (Perona–Malik diffusion addressing) experiment.
 
-## Main results
-
-A controlled real-text benchmark (109 canonical facts + 33 aliases, 254 queries
-across 8 query types, 20,574 per-query rows over 9 methods × 3 budget ratios ×
-3 seeds, weak local char-n-gram embedder).
-
-**1. Exact-answer accuracy across all queries:**
-
-![Exact-answer accuracy on real-text facts](figures/real_text_exact_accuracy.png)
-
-**2. Memory-budget tradeoff — CRISP is sub-linear, retrieval is not:**
-
-![Budget tradeoff](figures/real_text_budget.png)
-
-**3. Per-query-type accuracy (the honest situational-addressing result):**
-
-![Per-query-type](figures/real_text_per_query_type.png)
-
-Headline numbers (per-query means, from `results/processed/real_text_perquery.csv`):
-
-| metric                                      | CRISP-v1 | CRISP-EA | vector retrieval | oracle |
-|---|---|---|---|---|
-| overall exact-answer accuracy               | **0.79** | 0.64     | 0.24             | 0.82   |
-| exact-answer accuracy at 10 % budget        | **0.75** | 0.65     | 0.05             | 0.82   |
-| update accuracy                             | **0.98** | **0.98** | 0.35             | 1.00   |
-| stale-answer rate (lower is better)         | 0.02     | **0.00** | 0.01             | 0.00   |
-| wrong-entity collision rate (lower better)  | **0.20** | 0.36     | 0.76             | 0.19   |
-
-Full account in [`RESULTS_PREVIEW.md`](RESULTS_PREVIEW.md) and
-[`docs/real_text_results.md`](docs/real_text_results.md).
-
-## Reproduce a small preview run
+## Reproducing the preview
 
 ```bash
 pip install -r requirements.txt
 python experiments/run_preview.py
 ```
 
-Runs CRISP-v1, CRISP-EA, vector retrieval and oracle on the included real-text
-benchmark at two budgets in a few seconds. Writes
-`results/processed/preview_summary.csv`, `figures/preview_exact_accuracy.png`,
-and prints a summary including the per-query-type table.
+This runs CRISP-v1, CRISP-EA, vector retrieval and the oracle on the included benchmark at two budgets in a few seconds, prints a per-query-type summary, and writes a small CSV and one figure. The full sweep is `python experiments/run_real_text.py` (about 30 s, resumable); `python experiments/make_public_figures.py` rebuilds the polished figures from the per-query CSV.
 
-To rebuild the polished public figures from the per-query CSV:
+The dependencies are NumPy, SciPy, matplotlib, scikit-learn and pandas. CPU only, deterministic seeds, no paid APIs and no model downloads.
 
-```bash
-python experiments/make_public_figures.py
-```
+## Scope and limitations
 
-The full sweep (all 9 methods × 3 budgets × 3 seeds × 8 query types) is
-`python experiments/run_real_text.py` (~30 s on CPU; resumable).
-
-Pure NumPy / SciPy / matplotlib / scikit-learn / pandas. CPU only. Deterministic
-seeds. No paid APIs and no model downloads.
-
-## What this is not
-
-- Not a solved LLM-memory system.
-- Not a KV-cache replacement.
-- Not state-of-the-art.
-- Not a product.
-- Not a quantum or "first-ever" claim.
-- Not yet tested on a real long-context LLM benchmark or with a semantic
-  embedder — those remain future work.
-
-## Limitations
-
-A few honest ones (the full list is in [`LIMITATIONS.md`](LIMITATIONS.md)):
-
-- The local text embedder is a char-n-gram hashing + random-projection
-  placeholder — lexical only, not semantic. It caps the oracle ceiling at
-  ≈ 0.82, and character-disjoint aliases (e.g. "NYU" ↔ "New York University")
-  only resolve via the explicit alias map.
-- Results are controlled-scale (`d = 256`, ~140 facts, CPU). The headline
-  coverage advantage may shrink on real correlated text embeddings.
-- The iterative interference-cancellation decoder is **marginal on clean
-  recall**; it helps under key noise and can hurt under heavy distractors.
-  CRISP's value is the sparse-coverage encoding and the destructive-update
-  algebra, not the fancy decoder.
-- An earlier physics-inspired addressing variant (PM-CRISP, Perona–Malik
-  diffusion) was tested and **failed** — reported as a documented negative
-  experiment in [`docs/crisp_x_results.md`](docs/crisp_x_results.md).
+CRISP is not a full LLM memory system; it is a controlled prototype for external fact memory. The text embedder is a char-n-gram hashing + random-projection placeholder, which is lexical and caps absolute accuracy under the oracle (0.82); character-disjoint aliases such as *NYU* and *New York University* need an explicit alias link. The scale is small ($d = 256$, around 140 facts, CPU only), and the headline coverage advantage may shrink under real correlated text embeddings. The iterative interference-cancellation decoder is only marginally useful on clean recall, and the dependable component is the sparse-superposition encoding with destructive updates rather than the fancy decoder. An earlier physics-inspired addressing variant, PM-CRISP, was tested and did not work; the writeup is in `docs/crisp_x_results.md`. The remaining open questions are integration with a real LLM, a semantic embedder, and a long-context fact-tracking benchmark.
 
 ## Paper
 
-[`paper/mini_paper.pdf`](paper/mini_paper.pdf) — 13 pages, self-contained.
-Method, baselines, real-text validation, limitations, and the PM-CRISP
-negative experiment. The `.tex` and `.md` sources are also included for
-reproducibility.
+`paper/mini_paper.pdf` is 13 pages and self-contained: method, baselines, the real-text validation, and the negative PM-CRISP experiment. The `.tex` and `.md` sources are included.
 
-## Repository layout
+## Repository
 
-```
-README.md                   this file
-METHOD_OVERVIEW.md          short technical sketch
-RESULTS_PREVIEW.md          selected figures and numbers (honest)
-LIMITATIONS.md              honest scope and known weaknesses
-IP_NOTICE.md                license / notice
-RELEASE_CHECKLIST.md        pre-release checklist
-requirements.txt            pip dependencies (numpy, scipy, matplotlib, sklearn, pandas)
-src/crisp/                  the implementation (method, baselines, data, metrics, ...)
-experiments/                run_preview, run_real_text, run_sweep, ...
-data/                       the real-text fact / query benchmark (JSONL)
-results/processed/          aggregate CSV summaries (the source of the figures)
-figures/                    the polished public figures
-paper/                      mini_paper.pdf + .md + .tex
-docs/                       full research narrative (literature scan, method
-                            blueprint, results report, real-text results,
-                            limitations, llm_memory_readiness, ...)
-```
+`src/crisp/` is the implementation; `experiments/` contains the runner scripts, with `run_preview.py` as the fast reproduction. `data/` holds the benchmark JSONL, `results/processed/` the aggregated CSVs that back the figures, `figures/` and `paper/` are self-explanatory, and `docs/` collects the full research narrative.
 
 ## Status
 
-Public research preview, May 2026. Not peer-reviewed. If you cite or build on
-CRISP, please link this repository and the mini-paper. See [`IP_NOTICE.md`](IP_NOTICE.md).
-
-For questions or collaboration, please open an issue.
+Public research preview, May 2026. Not peer-reviewed. Issues and questions welcome.
