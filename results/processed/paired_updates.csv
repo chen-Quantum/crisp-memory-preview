@@ -1,0 +1,97 @@
+seed,cells,keyid,old,latest,once,update,add
+0,21,person_0,software engineer,senior software engineer,robotics,senior software engineer,software engineer
+0,21,person_2,product manager,director of engineering,director of engineering,director of engineering,director of engineering
+0,21,person_5,project coordinator,senior project coordinator,senior project coordinator,senior project coordinator,project coordinator
+0,21,person_7,ux designer,head of ux research,head of ux research,head of ux research,ux designer
+0,21,company_0,cloud computing,quantum computing,quantum computing,quantum computing,cloud computing
+0,21,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,cloud infrastructure
+0,21,company_7,high performance,AI infrastructure,cloud infrastructure,AI infrastructure,cloud infrastructure
+0,21,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Alexander Stone
+0,21,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Patricia Kim
+0,21,course_2,Python,PyTorch,PyTorch,PyTorch,PyTorch
+0,21,meeting_1,Teams,Zoom,Zoom,Zoom,Teams
+0,21,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,Visual Studio Code
+0,21,pref_1,Python,TypeScript,TypeScript,TypeScript,Python
+0,21,pref_2,macOS,Linux,Linux,Linux,macOS
+0,21,pref_3,dark,light,light,light,light
+0,21,pref_4,Flask,FastAPI,FastAPI,FastAPI,FastAPI
+0,109,person_0,software engineer,senior software engineer,senior software engineer,senior software engineer,software engineer
+0,109,person_2,product manager,director of engineering,director of engineering,director of engineering,director of engineering
+0,109,person_5,project coordinator,senior project coordinator,senior project coordinator,senior project coordinator,project coordinator
+0,109,person_7,ux designer,head of ux research,head of ux research,head of ux research,ux designer
+0,109,company_0,cloud computing,quantum computing,quantum computing,quantum computing,quantum computing
+0,109,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,cloud infrastructure
+0,109,company_7,high performance,AI infrastructure,AI infrastructure,AI infrastructure,high performance
+0,109,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Alexander Stone
+0,109,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Patricia Kim
+0,109,course_2,Python,PyTorch,PyTorch,PyTorch,PyTorch
+0,109,meeting_1,Teams,Zoom,Zoom,Zoom,Zoom
+0,109,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,Visual Studio Code
+0,109,pref_1,Python,TypeScript,TypeScript,TypeScript,Python
+0,109,pref_2,macOS,Linux,Linux,Linux,Linux
+0,109,pref_3,dark,light,light,light,dark
+0,109,pref_4,Flask,FastAPI,FastAPI,FastAPI,Flask
+1,21,person_0,software engineer,senior software engineer,senior software engineer,senior software engineer,senior software engineer
+1,21,person_2,product manager,director of engineering,director of engineering,director of engineering,director of engineering
+1,21,person_5,project coordinator,senior project coordinator,project coordinator,project coordinator,project coordinator
+1,21,person_7,ux designer,head of ux research,head of ux research,head of ux research,ux designer
+1,21,company_0,cloud computing,quantum computing,quantum computing,quantum computing,cloud computing
+1,21,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,cloud infrastructure
+1,21,company_7,high performance,AI infrastructure,AI infrastructure,AI infrastructure,high performance
+1,21,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Alexander Stone
+1,21,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Alexander Stone
+1,21,course_2,Python,PyTorch,PyTorch,PyTorch,PyTorch
+1,21,meeting_1,Teams,Zoom,Zoom,Zoom,Zoom
+1,21,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,vim
+1,21,pref_1,Python,TypeScript,TypeScript,TypeScript,TypeScript
+1,21,pref_2,macOS,Linux,Linux,Linux,Linux
+1,21,pref_3,dark,light,light,light,dark
+1,21,pref_4,Flask,FastAPI,FastAPI,FastAPI,FastAPI
+1,109,person_0,software engineer,senior software engineer,senior software engineer,senior software engineer,senior software engineer
+1,109,person_2,product manager,director of engineering,director of engineering,director of engineering,product manager
+1,109,person_5,project coordinator,senior project coordinator,senior project coordinator,senior project coordinator,project coordinator
+1,109,person_7,ux designer,head of ux research,head of ux research,head of ux research,head of ux research
+1,109,company_0,cloud computing,quantum computing,quantum computing,quantum computing,cloud computing
+1,109,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,enterprise software
+1,109,company_7,high performance,AI infrastructure,AI infrastructure,AI infrastructure,high performance
+1,109,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Alexander Stone
+1,109,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Patricia Kim
+1,109,course_2,Python,PyTorch,PyTorch,PyTorch,PyTorch
+1,109,meeting_1,Teams,Zoom,Zoom,Zoom,Teams
+1,109,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,Visual Studio Code
+1,109,pref_1,Python,TypeScript,TypeScript,TypeScript,Python
+1,109,pref_2,macOS,Linux,Linux,Linux,Linux
+1,109,pref_3,dark,light,light,light,light
+1,109,pref_4,Flask,FastAPI,FastAPI,FastAPI,Flask
+2,21,person_0,software engineer,senior software engineer,senior software engineer,software engineer,software engineer
+2,21,person_2,product manager,director of engineering,director of engineering,director of engineering,product manager
+2,21,person_5,project coordinator,senior project coordinator,senior project coordinator,senior project coordinator,project coordinator
+2,21,person_7,ux designer,head of ux research,head of ux research,head of ux research,head of ux research
+2,21,company_0,cloud computing,quantum computing,quantum computing,quantum computing,cloud computing
+2,21,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,enterprise software
+2,21,company_7,high performance,AI infrastructure,AI infrastructure,AI infrastructure,AI infrastructure
+2,21,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Elizabeth Chen
+2,21,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Patricia Kim
+2,21,course_2,Python,PyTorch,PyTorch,PyTorch,Python
+2,21,meeting_1,Teams,Zoom,Zoom,Zoom,Zoom
+2,21,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,Visual Studio Code
+2,21,pref_1,Python,TypeScript,TypeScript,TypeScript,TypeScript
+2,21,pref_2,macOS,Linux,Linux,Linux,macOS
+2,21,pref_3,dark,light,light,light,light
+2,21,pref_4,Flask,FastAPI,FastAPI,FastAPI,Flask
+2,109,person_0,software engineer,senior software engineer,senior software engineer,senior software engineer,senior software engineer
+2,109,person_2,product manager,director of engineering,director of engineering,director of engineering,director of engineering
+2,109,person_5,project coordinator,senior project coordinator,senior project coordinator,senior project coordinator,project coordinator
+2,109,person_7,ux designer,head of ux research,head of ux research,head of ux research,head of ux research
+2,109,company_0,cloud computing,quantum computing,quantum computing,quantum computing,quantum computing
+2,109,company_3,enterprise software,cloud infrastructure,cloud infrastructure,cloud infrastructure,enterprise software
+2,109,company_7,high performance,AI infrastructure,AI infrastructure,AI infrastructure,high performance
+2,109,project_0,Elizabeth Chen,Alexander Stone,Alexander Stone,Alexander Stone,Alexander Stone
+2,109,project_2,Alexander Stone,Patricia Kim,Patricia Kim,Patricia Kim,Patricia Kim
+2,109,course_2,Python,PyTorch,PyTorch,PyTorch,PyTorch
+2,109,meeting_1,Teams,Zoom,Zoom,Zoom,Teams
+2,109,pref_0,vim,Visual Studio Code,Visual Studio Code,Visual Studio Code,Visual Studio Code
+2,109,pref_1,Python,TypeScript,TypeScript,TypeScript,Python
+2,109,pref_2,macOS,Linux,Linux,Linux,macOS
+2,109,pref_3,dark,light,light,light,light
+2,109,pref_4,Flask,FastAPI,FastAPI,FastAPI,Flask

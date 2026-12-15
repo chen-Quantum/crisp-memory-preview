@@ -1,5 +1,7 @@
 # Results
 
+> **Archived evaluation.** This report used 47 outdated labels and process-dependent hash addresses. The earlier oracle result reflects the label mismatch. See the [current evaluation](README.md#reproduce-the-broader-evaluation) before using these numbers.
+
 Numbers reported here come from `results/processed/real_text_perquery.csv` (one row per query) and are reproduced by `experiments/make_public_figures.py`.
 
 ## Real-text validation

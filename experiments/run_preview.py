@@ -1,29 +1,13 @@
 #!/usr/bin/env python3
-"""
-CRISP - minimal preview run.
+"""Score the current value after all writes on the included synthetic text.
 
-Reproduces a small, fast version of the main public claims on the included
-real-text fact benchmark:
-
-  1. CRISP vs vector retrieval under a fixed memory budget (exact-answer accuracy).
-  2. Update / contradiction handling and stale-answer suppression.
-  3. Exact text-answer decoding via a value codebook (text out, not just identification).
-  4. Situational addressing: CRISP-v1 (hash) vs CRISP-EA (embedding), per query type.
-
-Runs in a few seconds on CPU. Outputs:
-  results/processed/preview_summary.csv
-  figures/preview_exact_accuracy.png
-  a printed summary.
-
-Usage (from the repository root):
-  python experiments/run_preview.py
-
-The full sweep (all methods, budgets, seeds, 8 query types) lives in
-run_real_text.py; this script is a fast, faithful subset.
+Run python experiments/run_preview.py from the repo root. Historical summaries
+and their original labels remain untouched. See README.md for the protocol.
 """
 from __future__ import annotations
 import sys
 import csv
+from functools import lru_cache
 from pathlib import Path
 from collections import defaultdict
 
@@ -81,17 +65,32 @@ def make_memory(method, budget_floats, seed):
     raise ValueError(method)
 
 
-def run_one(method, budget_ratio, seed, facts, queries, embed):
-    """Write all facts in temporal order, then evaluate all queries.
+def final_queries(facts, queries):
+    """Resolve keys and score the final value without modifying the source data."""
+    aliases = build_alias_map(facts)
+    history = defaultdict(list)
+    for fact in sorted(facts, key=lambda f: f["t"]):
+        if fact["fact_type"] != "alias":
+            history[fact["keyid"]].append(fact["value"])
+    corrected = []
+    for q in queries:
+        key = q["keyid"]
+        if q["query_type"] == "alias":
+            key = aliases.get(q["query_text"], key)
+        values = history[key]
+        if q["gold_value"] not in values:
+            raise ValueError(f"Gold label missing from history for {key}")
+        stale = values[-2] if len(values) > 1 else None
+        corrected.append(dict(q, keyid=key, gold_value=values[-1], stale_value=stale))
+    return corrected
 
-    Mirrors run_real_text.run_one, trimmed for the preview. Uses the same
-    value-codebook decoder and metrics, so the numbers are honest.
-    """
+
+def run_one(method, budget_ratio, seed, facts, queries, embed):
+    """Write facts in temporal order, then evaluate final-state queries."""
     canonical = [f for f in facts if f["fact_type"] != "alias"]
     n_facts = len(canonical)
     budget_floats = max(D * 2, int(budget_ratio * n_facts * D * 2))
     mem = make_memory(method, budget_floats, seed)
-    alias_map = build_alias_map(facts)
 
     codebook = ValueCodebook()
     key_cache, val_cache = {}, {}
@@ -117,20 +116,16 @@ def run_one(method, budget_ratio, seed, facts, queries, embed):
             codebook.add(fact["value_old"], vvec(fact["value_old"]))
             all_values.add(fact["value_old"])
         if fact["fact_type"] == "update":
-            mem.update(fact["keyid"], kv, vv)   # destructive: latest wins, stale cancels
+            mem.update(fact["keyid"], kv, vv)
         else:
             mem.write(fact["keyid"], kv, vv)
     all_gold = list(all_values)
 
     rows = []
-    for q in queries:
-        resolved = q["keyid"]
-        if q["query_type"] == "alias" and q["query_text"] in alias_map:
-            resolved = alias_map[q["query_text"]]   # normalize alias -> canonical key
-        try:
-            pred = mem.query(kvec(q["query_text"]), resolved)
-        except Exception:
-            pred = np.zeros(D)
+    for q in final_queries(facts, queries):
+        pred = mem.query(kvec(q["query_text"]), q["keyid"])
+        if not np.all(np.isfinite(pred)):
+            raise ValueError(f"Non-finite prediction: {method}, {q['qid']}")
         dec = decode_value_metrics(
             pred_vec=pred, codebook=codebook,
             gold_string=q["gold_value"], stale_string=q.get("stale_value"),
@@ -157,10 +152,13 @@ def main():
                  "(real_text_facts.jsonl, real_text_queries.jsonl).")
     facts = load_jsonl(DATA_FACTS)
     queries = load_jsonl(DATA_QUERIES)
-    embed = _make_embedder(D, SEED)
+    embed = lru_cache(maxsize=None)(_make_embedder(D, SEED))
 
     n_alias = sum(f["fact_type"] == "alias" for f in facts)
-    print(f"CRISP preview - {len(facts) - n_alias} canonical facts (+{n_alias} aliases), "
+    changed = sum(a["gold_value"] != b["gold_value"]
+                  for a, b in zip(queries, final_queries(facts, queries)))
+    print(f"Score the last write for each key ({changed} historical labels corrected).")
+    print(f"CRISP preview - {len(facts) - n_alias} writes (+{n_alias} aliases), "
           f"{len(queries)} queries, seed {SEED}\n")
 
     rows = []
@@ -175,7 +173,7 @@ def main():
                      and (qtype is None or r["query_type"] == qtype)])
 
     # ---- write small CSV summary
-    out_csv = REPO / "results" / "processed" / "preview_summary.csv"
+    out_csv = REPO / "results" / "processed" / "preview_current.csv"
     out_csv.parent.mkdir(parents=True, exist_ok=True)
     bykey = defaultdict(lambda: defaultdict(list))
     for r in rows:
@@ -184,12 +182,13 @@ def main():
         bykey[k]["stale"].append(r["stale_answer_rate"])
         bykey[k]["coll"].append(r["wrong_entity_collision_rate"])
     with open(out_csv, "w", newline="") as fh:
-        w = csv.writer(fh)
-        w.writerow(["method", "budget_ratio", "query_type",
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["method", "budget_ratio", "query_type", "queries", "correct",
                     "exact_answer_accuracy", "stale_answer_rate",
                     "wrong_entity_collision_rate"])
         for (m, br, qt), v in sorted(bykey.items()):
-            w.writerow([m, br, qt, f"{mean(v['exact']):.4f}",
+            w.writerow([m, br, qt, len(v["exact"]), int(sum(v["exact"])),
+                        f"{mean(v['exact']):.4f}",
                         f"{mean(v['stale']):.4f}", f"{mean(v['coll']):.4f}"])
 
     # ---- printed summary
@@ -212,12 +211,11 @@ def main():
         print(f"   {qt:<16}{exact('crisp_v1', qtype=qt):>10.2f}"
               f"{exact('crisp_ea', qtype=qt):>10.2f}"
               f"{exact('vector_retrieval', qtype=qt):>10.2f}")
-    print("\n   Answers are produced by the value-codebook decoder (exact text, not just")
-    print("   vector identification). On this resolved-key benchmark CRISP-v1 (hash) >=")
-    print("   CRISP-EA (embedding); embedding addressing helps only for raw unresolved keys.")
+    print("\n   Queries include resolved IDs. The bank budget excludes the directory,")
+    print("   codebook and caches. Oracle storage is unbounded.")
 
     # ---- one figure
-    fig_path = REPO / "figures" / "preview_exact_accuracy.png"
+    fig_path = REPO / "figures" / "preview_current.png"
     fig_path.parent.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.size": 11, "axes.spines.top": False,
                          "axes.spines.right": False, "font.family": "DejaVu Sans"})
@@ -233,19 +231,18 @@ def main():
         ax.text(xi + w / 2, b + 0.02, f"{b:.2f}", ha="center", fontsize=8.5, color="#333")
     ax.set_xticks(x)
     ax.set_xticklabels([LABEL[m] for m in METHODS], rotation=15, ha="right")
-    ax.set_ylim(0, 1.05)
+    ax.set_ylim(0, 1.24)
     ax.set_ylabel("exact-answer accuracy")
-    ax.set_title("CRISP preview - exact-answer accuracy vs memory budget", fontsize=13)
+    ax.set_title("Latest-value recall on 254 synthetic queries", fontsize=13)
     ax.grid(axis="y", color="#E6E6E6", linewidth=0.8)
     ax.set_axisbelow(True)
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, ncol=2, loc="upper center")
     fig.tight_layout()
     fig.savefig(fig_path, bbox_inches="tight")
     plt.close(fig)
 
     print(f"\nWrote {out_csv.relative_to(REPO)}")
     print(f"Wrote {fig_path.relative_to(REPO)}")
-    print("\nControlled research preview - not a solved LLM-memory system.")
 
 
 if __name__ == "__main__":

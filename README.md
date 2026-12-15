@@ -1,54 +1,53 @@
-# CRISP: Fixed-Budget Memory for Update-Aware Fact Recall
+# CRISP | Can a memory forget the old answer?
 
-CRISP is a small research prototype for storing and updating many text-like facts under a fixed memory budget. It uses sparse superposition and destructive updates to keep more facts available than simple retrieval-only baselines in low-budget settings.
+A sprint review moves from Teams to Zoom. Will a small memory recall Zoom as reliably as it would if Zoom had been the only platform on record?
 
-![](figures/method_summary_card.png)
+CRISP stores key-value bindings across a shared bank of cells. An update estimates the previous binding, subtracts it and adds the new one. Other facts share those cells, so subtraction can leave a trace of the old answer. This CPU experiment measures the effect on 16 synthetic updates.
 
-## Why a fixed-budget memory
+## Run the paired experiment
 
-A vector store grows linearly with the number of facts: one entry per fact, retrieved by similarity. When the budget is much smaller than the number of facts you want available, retrieval simply forgets most of them. CRISP takes a different route. It places every fact into a shared bank of $M$ cells with $M \ll N$, binding each (key, value) pair by circular convolution and spreading it across $\kappa$ cells. A query unbinds the same $\kappa$ cells and decodes the result through a value codebook to recover an exact text answer.
-
-Updates are destructive: writing a new value for an existing key subtracts the previous binding and adds the new one, so the latest value dominates and the old one cancels at every cell it touches. This is what gives CRISP its cleanest behaviour on contradicting facts.
-
-## What the real-text validation shows
-
-The benchmark has 109 canonical facts plus 33 alias links, 254 queries across eight types, and 20,574 per-query rows over nine methods, three budget ratios, and three seeds. The text embedder is a char-n-gram hashing pipeline, lexical rather than semantic, which puts the oracle ceiling at 0.82.
-
-Across all queries, CRISP-v1 reaches 0.79 exact-answer accuracy against 0.24 for vector retrieval, 0.60 for dense superposition, and 0.82 for the oracle. The gap is largest at small budget: at 10% of the per-fact budget, CRISP still holds 0.75 while retrieval drops to 0.05.
-
-![](figures/real_text_exact_accuracy.png)
-
-On updates and contradictions CRISP wins decisively. Update accuracy is 0.98 for both CRISP variants against 0.35 for retrieval, with a stale-answer rate near zero. Dense superposition cannot suppress prior values (stale rate 0.51) because it has no destructive write.
-
-The per-query-type view is the part that changed our framing. Because the benchmark resolves queries to a canonical key before lookup, hash addressing (CRISP-v1) is at least as accurate as embedding addressing (CRISP-EA) on every type, including typo, alias, and paraphrase. Embedding addressing earns its keep only when the input keys are raw and unresolved; with a normalisation layer in front, hashing addresses the key exactly while embedding only adds collision noise.
-
-![](figures/real_text_per_query_type.png)
-
-`RESULTS_PREVIEW.md` and `docs/real_text_results.md` carry the full account, including per-budget tables and the negative PM-CRISP (Perona–Malik diffusion addressing) experiment.
-
-## Reproducing the preview
+From the repository root, use Python 3.10 or later in a virtual environment.
 
 ```bash
-pip install -r requirements.txt
-python experiments/run_preview.py
+python -m pip install -r requirements.txt
+python experiments/check_updates.py
+python -m unittest discover -s tests -v
 ```
 
-This runs CRISP-v1, CRISP-EA, vector retrieval and the oracle on the included benchmark at two budgets in a few seconds, prints a per-query-type summary, and writes a small CSV and one figure. The full sweep is `python experiments/run_real_text.py` (about 30 s, resumable); `python experiments/make_public_figures.py` rebuilds the polished figures from the per-query CSV.
+The [runner](experiments/check_updates.py) replays each history three ways. The example below uses the Sprint Review key in the [fixture](data/real_text_facts.jsonl). All three runs ask for its platform after the final event.
 
-The dependencies are NumPy, SciPy, matplotlib, scikit-learn and pandas. CPU only, deterministic seeds, no paid APIs and no model downloads.
+| History | Event 115 | Event 123 | Decoded answer at 21 cells, seed 0 |
+|---|---|---|---|
+| Once | Skip the old value | Write Zoom | Zoom |
+| Update | Write Teams | Subtract the estimated binding, then add Zoom | Zoom |
+| Add | Write Teams | Add Zoom without subtraction | Teams |
 
-## Scope and limitations
+For each target, every other write and update stays in temporal order. The final write time, query, resolved key, cell count and 97 candidate answers stay fixed. Even the once arm can select the old answer from that common vocabulary. Only the target history changes.
 
-CRISP is not a full LLM memory system; it is a controlled prototype for external fact memory. The text embedder is a char-n-gram hashing + random-projection placeholder, which is lexical and caps absolute accuracy under the oracle (0.82); character-disjoint aliases such as *NYU* and *New York University* need an explicit alias link. The scale is small ($d = 256$, around 140 facts, CPU only), and the headline coverage advantage may shrink under real correlated text embeddings. The iterative interference-cancellation decoder is only marginally useful on clean recall, and the dependable component is the sparse-superposition encoding with destructive updates rather than the fancy decoder. An earlier physics-inspired addressing variant, PM-CRISP, was tested and did not work; the writeup is in `docs/crisp_x_results.md`. The remaining open questions are integration with a real LLM, a semantic embedder, and a long-context fact-tracking benchmark.
+| Bank size | Once correct | Update correct | Add correct | Old answer after update | Old answer after add |
+|---|---:|---:|---:|---:|---:|
+| 21 cells | 45/48 | 46/48 | 24/48 | 2/48 | 23/48 |
+| 109 cells | 48/48 | 48/48 | 26/48 | 0/48 | 22/48 |
 
-## Paper
+[All paired answers](results/processed/paired_updates.csv) cover the same 16 keys under three random projections (seeds 0, 1, 2). At 21 cells, once and update both succeed on 44 pairs. Update alone succeeds twice and once alone succeeds once. Both fail on one pair. That one-answer difference provides little evidence that an update improves on a single write. Subtracting the estimate matters much more when compared with simply adding the new binding.
 
-`paper/mini_paper.pdf` is 13 pages and self-contained: method, baselines, the real-text validation, and the negative PM-CRISP experiment. The `.tex` and `.md` sources are included.
+## Reproduce the broader evaluation
 
-## Repository
+| Command | Output | Check |
+|---|---|---|
+| `python experiments/run_preview.py` | [Current preview](results/processed/preview_current.csv) | Four methods, two budgets, seed 0. The oracle retrieves 254/254 at each budget. |
+| `python experiments/run_real_text.py` | [Current sweep](results/processed/real_text_current_summary.csv) | Nine methods, three budgets, three seeds, 20,574 predictions. Sum the correct and query counts before dividing. |
 
-`src/crisp/` is the implementation; `experiments/` contains the runner scripts, with `run_preview.py` as the fast reproduction. `data/` holds the benchmark JSONL, `results/processed/` the aggregated CSVs that back the figures, `figures/` and `paper/` are self-explanatory, and `docs/` collects the full research narrative.
+The sweep regenerates per-query rows under `results/raw/real_text_current.csv` and plots under `figures/current/`. It resumes completed configurations from that raw file. Use a fresh checkout for an independent run. No model downloads, external queries or GPU are required. The recorded run used Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0, scikit-learn 1.8.0, pandas 2.2.3 and matplotlib 3.10.8.
 
-## Status
+The synthetic data includes 109 writes to 93 distinct keys, 33 alias links and 254 queries. Every query supplies a resolved key ID. CRISP-v1 uses three cells per key, 256-dimensional vectors and four decoder rounds. The cell count is the integer part of twice the number of writes times the budget ratio. The three ratios 0.10, 0.25 and 0.50 give 21, 54 and 109 cells.
 
-Public research preview, May 2026. Not peer-reviewed. Issues and questions welcome.
+**What changed.** All queries run after all writes. In the original fixture, 47 labels still expected an earlier value. The current runners derive each final answer from the write history while leaving both JSONL files intact. This accounts for the earlier oracle score of 207/254. Cell addresses now use deterministic BLAKE2b in place of Python's process-randomized hash. The sweep also varies the projection with the seed and scores top-1 recall using the nearest codebook entry.
+
+The [original reports](RESULTS_PREVIEW.md), [technical note](paper/mini_paper.pdf) and older CSVs document the earlier protocol. Keep them separate from the current scores. The [original revision](https://github.com/chen-Quantum/crisp-memory-preview/tree/a311ca90746b630c2890703d02b654511f1f25b1) preserves the earlier implementation.
+
+## What the experiment measures
+
+The budget covers the cell array. The implementation retains a growing directory of key and value vectors, a codebook and decoder caches outside that budget. A comparison with a capped retrieval store therefore cannot establish a total-memory advantage. A known key ID and a closed list of candidate values also make the task easier than answering free-form questions. See [limitations](LIMITATIONS.md) and the [implementation](src/crisp/method.py).
+
+This is a runnable research prototype. The technical note has not been peer reviewed.

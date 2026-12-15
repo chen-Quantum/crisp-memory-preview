@@ -1,19 +1,19 @@
-# Limitations
+# What the CRISP benchmark measures
 
-CRISP is a prototype with controlled evidence; the headline results are honest but small in scale, and a real LLM integration is still missing. The four areas below are where the current numbers should be read with care.
+## Storage accounting
 
-## Scale and embeddings
+The CRISP bank holds 256 float64 entries per cell. Its 21-cell configuration uses 43,008 bytes for the array. The implementation also retains 93 key vectors and 93 current value vectors in the fact directory. Their numerical payload alone occupies another 380,928 bytes. Python objects, the value vocabulary, decoder caches, embeddings and any anchors add further overhead. The `mem_bytes()` method reports only the bank. A retrieval baseline that pays for every key-value pair under its own cap uses a different accounting convention. To make a memory-efficiency claim, count all retained state and compare methods at matched total bytes.
 
-The benchmark uses 109 canonical facts plus 33 alias links and a 256-dimensional embedding space, run on a single CPU. The text embedder is a char-n-gram hashing + random projection: lexical only, with no semantic notion of similarity. This caps absolute accuracy, since the oracle given the same embedder reaches only 0.82. Character-disjoint aliases such as *NYU* and *New York University* cannot be resolved by embedding similarity at this layer; the benchmark handles them through an explicit alias map. Replacing the embedder with a learned semantic encoder is the most useful next step.
+## Key resolution and answer vocabulary
 
-## Decoding and exact answers
+The fixture supplies the key ID even for typos and paraphrases. The hash-based decoder can recover a known key from its directory while ignoring the surface text. Distinct IDs can still share cells. With embedding-based addressing, different attributes of the same entity can share both an embedding and a cell set. Performance on this fixture measures recall given a resolved key. Free-form semantic retrieval and entity resolution remain open.
 
-Identification (recall@1 against the value vocabulary) is a comparatively easy metric in high dimension, because random value vectors are nearly orthogonal. Raw reconstruction fidelity at the headline operating point is around 0.38 cosine. To produce exact text answers we map the recovered vector through a value codebook (nearest neighbour against stored value strings); this works in the preview, but for open-vocabulary regeneration a learned decoder head would be needed. The iterative interference-cancellation decoder is only marginally useful on clean recall and can hurt under heavy distractor mass; the dependable component is sparse-superposition coverage with one-shot lookup.
+The value codebook contains every candidate string, including earlier answers. Selecting the closest entry measures closed-vocabulary decoding. This experiment does not test open-ended generation, a language model or a transformer cache.
 
-## Model integration and benchmarks
+## Small, dependent samples
 
-CRISP has not been plugged into a real LLM. It is not a KV-cache replacement: transformer caches are addressed by attention over positions and content, while CRISP uses explicit discrete keys and decodes through a directory. The natural fit is an external fact / episodic memory the model reads and writes via a normalisation layer. A long-context fact-tracking benchmark with contradictions, evaluated against in-situ baselines such as H2O or SnapKV and a recurrent / Titans-style memory, is the validation we have not yet run.
+The paired diagnostic reuses 16 histories and the same background stream across three random projections. The 48 outcomes per bank size are dependent. Even the broader 254-query set contains multiple queries about the same keys. Differences in aggregate counts describe these runs and should not be treated as independent observations or as population-level effects.
 
-## Addressing and collisions
+## Earlier reports
 
-Hash addressing (CRISP-v1) is exact and collision-free when keys are normalised; embedding addressing (CRISP-EA) is robust to raw noisy keys but adds collision noise when keys are already resolved. The real-text benchmark resolves queries to a canonical key before addressing, which is why CRISP-v1 beats EA on every type there. EA's regime is the raw noisy-key setting (Phase 2 of the project). Similar-name entities can still collide for any practical method; CRISP-v1 holds the best collision rate (0.20) among practical baselines on this benchmark, though only the oracle reaches the floor at 0.19. An earlier attempt to do better via Perona–Malik diffusion addressing (PM-CRISP) failed; the writeup is in `docs/crisp_x_results.md`.
+The previous evaluation scored 47 queries against outdated answers after all updates. That mismatch explains the oracle's earlier 207/254 score. The [current protocol](README.md#reproduce-the-broader-evaluation) uses the last write per resolved key. Hash assignments also changed, so only results from the same protocol and revision should be compared. Rebuild a bank from events before using the new hash with an older checkpoint.

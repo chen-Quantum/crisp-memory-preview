@@ -2,7 +2,7 @@
 Real-text validation sweep for CRISP-EA and baselines.
 
 Tasks: {exact, paraphrase, typo, alias, update, stale, similar_entity,
-        budget_pressure, distractors}
+        budget_pressure}
 Methods: crisp_ea, crisp_v1, dense_vsa, vector_retrieval,
          vector_retrieval_summary, sliding_window, reservoir,
          summary_memory, oracle
@@ -10,11 +10,11 @@ Budget ratios: 0.1, 0.25, 0.5
 Seeds: 0, 1, 2
 
 Outputs (resumable via config-hash deduplication):
-  results/raw/real_text.csv
-  results/processed/real_text_summary.csv
-  results/run_summary.json  (real_text block merged)
-  results/figures/real_text_*.png
-  figures/real_text_*.png
+  results/raw/real_text_current.csv
+  results/processed/real_text_current_summary.csv
+  results/run_summary_current.json  (real_text block merged)
+  results/figures/current/real_text_*.png
+  figures/current/real_text_*.png
 
 Embedder: sklearn HashingVectorizer char 3-5-grams + random projection.
 Label: WEAK/LOCAL (lexical; NOT semantic).
@@ -23,7 +23,7 @@ import sys
 import time
 import json
 import hashlib
-import traceback
+from functools import lru_cache
 from pathlib import Path
 from collections import defaultdict
 from typing import List, Dict, Optional, Tuple
@@ -49,11 +49,11 @@ from crisp.metrics import ValueCodebook, decode_value_metrics
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-RAW_CSV = REPO / "results" / "raw" / "real_text.csv"
-SUMMARY_CSV = REPO / "results" / "processed" / "real_text_summary.csv"
-RUN_JSON = REPO / "results" / "run_summary.json"
-FIG_DIR = REPO / "results" / "figures"
-PUB_DIR = REPO / "figures"
+RAW_CSV = REPO / "results" / "raw" / "real_text_current.csv"
+SUMMARY_CSV = REPO / "results" / "processed" / "real_text_current_summary.csv"
+RUN_JSON = REPO / "results" / "run_summary_current.json"
+FIG_DIR = REPO / "results" / "figures" / "current"
+PUB_DIR = REPO / "figures" / "current"
 
 for p in [RAW_CSV.parent, SUMMARY_CSV.parent, FIG_DIR, PUB_DIR]:
     p.mkdir(parents=True, exist_ok=True)
@@ -116,7 +116,7 @@ _EMBED_CACHE: Dict[int, object] = {}
 
 def get_embedder(seed: int):
     if seed not in _EMBED_CACHE:
-        _EMBED_CACHE[seed] = _make_embedder(D, seed)
+        _EMBED_CACHE[seed] = lru_cache(maxsize=None)(_make_embedder(D, seed))
     return _EMBED_CACHE[seed]
 
 
@@ -246,7 +246,7 @@ def make_memory(method: str, d: int, budget_floats: int, seed: int):
 # ---------------------------------------------------------------------------
 
 def config_hash(method: str, budget_ratio: float, seed: int, query_type: str) -> str:
-    s = f"{method}|{budget_ratio}|{seed}|{query_type}"
+    s = f"latest-v1|{method}|{budget_ratio}|{seed}|{query_type}"
     return hashlib.md5(s.encode()).hexdigest()[:12]
 
 
@@ -278,10 +278,7 @@ def run_one(
     # Build alias map for alias-resolution at query time
     alias_map = build_alias_map(facts)
 
-    # Perturb write order with seed (reservoir/random methods are order-sensitive)
-    rng = np.random.default_rng(seed)
-    # We write in original temporal order (t field), but for random-based methods
-    # the seed controls tie-breaking inside their classes already
+    # Keep temporal order fixed. Seeds control random projections and random baselines.
 
     # ------------------------------------------------------------------
     # Build value codebook from all DISTINCT value strings we will store
@@ -368,8 +365,6 @@ def run_one(
         keyid = query["keyid"]
         query_text = query["query_text"]
         query_type = query["query_type"]
-        gold_string = query["gold_value"]
-        stale_string = query.get("stale_value")
 
         # For alias queries: resolve alias -> canonical keyid via alias_map
         # The query_text is the alias string (e.g. "NYU")
@@ -386,15 +381,18 @@ def run_one(
                 resolved_keyid = alias_map[alias_entity]
             # else: fall through to embedding-based retrieval (will likely fail)
 
+        # Every query is issued after all writes. Some fixture labels predate an update.
+        gold_string = gold_strings[resolved_keyid]
+        stale_string = stale_strings.get(resolved_keyid)
+
         # Embed the query text as key vector
         q_vec = get_key_vec(query_text)
 
         # Query memory
         t0 = time.perf_counter()
-        try:
-            pred_vec = mem.query(q_vec, resolved_keyid)
-        except Exception:
-            pred_vec = np.zeros(D)
+        pred_vec = mem.query(q_vec, resolved_keyid)
+        if not np.all(np.isfinite(pred_vec)):
+            raise ValueError(f"Non-finite prediction: {method}, {qid}")
         query_time = time.perf_counter() - t0
 
         # Decode exact text answer
@@ -411,9 +409,9 @@ def run_one(
         pred_n = pred_vec / (np.linalg.norm(pred_vec) + 1e-12)
         gold_n = gold_vec / (np.linalg.norm(gold_vec) + 1e-12)
         cos_gold = float(np.dot(pred_n, gold_n))
-        recall_at_1 = float(cos_gold >= 0.5)
+        recall_at_1 = dec["exact_answer_accuracy"]
 
-        # For stale queries: success means NOT returning stale (negative test)
+        # For stale queries: also record if the stale value was avoided.
         stale_avoided = 1.0
         if query_type == "stale" and stale_string:
             stale_avoided = float(dec["decoded_string"] != stale_string)
@@ -489,8 +487,6 @@ def run_sweep():
         except Exception as e:
             print(f"Could not load existing CSV: {e}")
 
-    # Build embedder (seed=0 for determinism; same across all methods)
-    embed = get_embedder(seed=0)
 
     all_rows = []
     methods = list(METHOD_ORDER)
@@ -525,7 +521,7 @@ def run_sweep():
                         seed=seed,
                         facts=facts,
                         queries=queries,
-                        embed=embed,
+                        embed=get_embedder(seed),
                     )
                     all_rows.extend(rows)
                     elapsed = time.perf_counter() - t0
@@ -533,7 +529,7 @@ def run_sweep():
                 except Exception as e:
                     elapsed = time.perf_counter() - t0
                     print(f"ERROR ({elapsed:.1f}s): {e}")
-                    traceback.print_exc()
+                    raise
 
     # Save raw CSV
     if all_rows:
@@ -566,6 +562,9 @@ def run_sweep():
     else:
         df = pd.DataFrame(all_rows)
 
+    expected = total_configs * len(queries)
+    if len(df) != expected or df.duplicated(["method", "budget_ratio", "seed", "qid"]).any():
+        raise ValueError(f"Expected {expected} unique rows. Check {RAW_CSV}")
     return df, wall_clock
 
 
@@ -581,9 +580,12 @@ METRIC_COLS = [
 
 def make_summary(df: pd.DataFrame) -> pd.DataFrame:
     """Aggregate metrics per (method, budget_ratio, query_type)."""
-    agg = df.groupby(["method", "budget_ratio", "query_type"])[METRIC_COLS].mean()
+    groups = df.groupby(["method", "budget_ratio", "query_type"])
+    agg = groups[METRIC_COLS].mean()
+    agg["queries"] = groups.size()
+    agg["correct"] = groups["exact_answer_accuracy"].sum().astype(int)
     agg = agg.reset_index()
-    agg.to_csv(SUMMARY_CSV, index=False)
+    agg.to_csv(SUMMARY_CSV, index=False, float_format="%.8f")
     print(f"Summary CSV -> {SUMMARY_CSV}")
     return agg
 
@@ -705,9 +707,7 @@ def fig_robustness(df: pd.DataFrame):
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
                     f"{val:.2f}", ha="center", va="bottom", fontsize=7)
     axes[0].set_ylabel("Recall@1")
-    fig.suptitle("Robustness to Typos / Aliases / Paraphrases\n"
-                 "(Embedder: WEAK/LOCAL — alias recall NOTE: "
-                 "short abbrevs may not share char-grams)", fontsize=10)
+    fig.suptitle("Latest-value recall with resolved key IDs", fontsize=10)
     fig.tight_layout()
     for p in [FIG_DIR, PUB_DIR]:
         fig.savefig(p / "real_text_robustness.png", dpi=150, bbox_inches="tight")
@@ -816,7 +816,7 @@ def fig_ea_vs_vector(df: pd.DataFrame):
 
 
 def merge_run_summary(df: pd.DataFrame, wall_clock: float):
-    """Merge real_text block into run_summary.json."""
+    """Merge real_text block into run_summary_current.json."""
     if RUN_JSON.exists():
         with open(RUN_JSON) as f:
             summary = json.load(f)
@@ -863,7 +863,7 @@ def merge_run_summary(df: pd.DataFrame, wall_clock: float):
                 "ea_recall_at_1": mean_metric(ea, "recall_at_1"),
                 "vr_exact_answer_accuracy": mean_metric(vr, "exact_answer_accuracy"),
                 "vr_recall_at_1": mean_metric(vr, "recall_at_1"),
-                "note": "exact_answer_accuracy <= recall_at_1 when codebook has near-miss collisions",
+                "note": "Top-1 codebook recall equals exact answer accuracy for a unique vocabulary",
             },
             "4_robustness": {
                 "ea_typo_recall": mean_metric(ea, "recall_at_1", "typo"),
@@ -872,16 +872,12 @@ def merge_run_summary(df: pd.DataFrame, wall_clock: float):
                 "vr_alias_recall": mean_metric(vr, "recall_at_1", "alias"),
                 "ea_para_recall": mean_metric(ea, "recall_at_1", "paraphrase"),
                 "vr_para_recall": mean_metric(vr, "recall_at_1", "paraphrase"),
-                "note": "alias recall low for all methods when abbrev lacks shared char-grams",
+                "note": "Canonical keys are provided for all query types",
             },
             "5_collision": {
                 "ea_collision_rate": mean_metric(ea, "wrong_entity_collision_rate", "similar_entity"),
                 "vr_collision_rate": mean_metric(vr, "wrong_entity_collision_rate", "similar_entity"),
                 "note": "collision measured on similar_entity queries with confusable distractors",
-            },
-            "6_publishable": {
-                "decision_rule": "TBD_from_numbers",
-                "note": "See honest_report section below",
             },
         },
         "figures": [
@@ -892,21 +888,6 @@ def merge_run_summary(df: pd.DataFrame, wall_clock: float):
             "real_text_ea_vs_vector.png",
         ],
     }
-
-    # Determine decision rule
-    ea_acc = mean_metric(ea, "exact_answer_accuracy")
-    vr_acc = mean_metric(vr, "exact_answer_accuracy")
-    ea_upd = mean_metric(ea, "exact_answer_accuracy", "update")
-    vr_upd = mean_metric(vr, "exact_answer_accuracy", "update")
-
-    if ea_upd > vr_upd and ea_acc >= 0.40:
-        decision = "MIXED: frame CRISP-EA as fixed-budget update-aware memory that complements retrieval"
-    elif vr_acc > ea_acc + 0.10:
-        decision = "HONEST_LIMITED: vector retrieval dominates overall; CRISP-EA has update niche only"
-    else:
-        decision = "MIXED: neither dominates; CRISP-EA complements retrieval on updates"
-
-    summary["real_text"]["phase9_answers"]["6_publishable"]["decision_rule"] = decision
 
     with open(RUN_JSON, "w") as f:
         json.dump(summary, f, indent=2)
@@ -939,12 +920,12 @@ if __name__ == "__main__":
         fig_budget(df)
         fig_ea_vs_vector(df)
 
-        # Merge into run_summary.json
+        # Merge into run_summary_current.json
         merge_run_summary(df, wall_clock)
 
         # Print honest report numbers
         print("\n" + "=" * 60)
-        print("PHASE-9 HONEST NUMBERS")
+        print("LATEST-VALUE EVALUATION")
         print("=" * 60)
 
         def mean_m(meth, metric, qtype=None):
@@ -988,11 +969,6 @@ if __name__ == "__main__":
         print(f"\n[5] Similar-entity collision rate:")
         print(f"    crisp_ea    = {mean_m('crisp_ea', 'wrong_entity_collision_rate', 'similar_entity')}")
         print(f"    vector_ret  = {mean_m('vector_retrieval', 'wrong_entity_collision_rate', 'similar_entity')}")
-
-        print(f"\n[6] Publishable decision:")
-        with open(RUN_JSON) as f:
-            rs = json.load(f)
-        print(f"    {rs['real_text']['phase9_answers']['6_publishable']['decision_rule']}")
 
         print(f"\nFigures -> {FIG_DIR}/real_text_*.png  AND  {PUB_DIR}/real_text_*.png")
         print(f"Raw CSV -> {RAW_CSV}")

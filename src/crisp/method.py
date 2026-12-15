@@ -1,4 +1,6 @@
 """CRISP memory bank — pure NumPy, vectorized implementation."""
+from hashlib import blake2b
+
 import numpy as np
 from numpy.fft import rfft, irfft, rfft2, irfft2
 
@@ -47,8 +49,9 @@ def _normalize_rows(V: np.ndarray, eps: float = 1e-12) -> np.ndarray:
 
 def _stable_hash(keyid: str, j: int, salt: int, M: int) -> int:
     """Deterministic cell index from key-id string."""
-    raw = hash((keyid, j, salt)) & 0x7FFFFFFFFFFFFFFF
-    return int(raw % M)
+    # Python salts hash(str) independently in each interpreter.
+    data = f"{salt}:{j}:{keyid}".encode("utf-8")
+    return int.from_bytes(blake2b(data, digest_size=8).digest(), "big") % M
 
 
 def _cells_for_key(keyid: str, kappa: int, M: int, salt: int = 42) -> list:
@@ -139,7 +142,7 @@ class CRISP:
     d : int
         Embedding dimension.
     budget_floats : int
-        Total float budget.  M = floor(budget_floats / d).
+        Cell bank float budget. M = max(kappa + 1, floor(budget_floats / d)).
     kappa : int
         Number of distinct cells per fact.
     T : int
@@ -156,14 +159,13 @@ class CRISP:
         Cell-selection mode: "hash" (v1 default), "embedding" (CRISP-EA),
         "hybrid" (ceil(kappa/2) hash + floor(kappa/2) embedding), or
         "pm" (Perona-Malik anisotropic diffusion canonicalization + embedding).
-        Default "hash" reproduces v1 exactly; existing tests/baselines unchanged.
+        Hash mode uses deterministic BLAKE2b cell indices.
     n_probe : int
         Extra anchor probes in embedding/hybrid mode (0 = off).
         Includes next n_probe anchors beyond top-kappa if their margin is small.
     anchor_seed : int
         RNG seed for anchor vectors A (M x d).  Anchors are deterministic from
-        this seed and are NOT counted in mem_bytes() — the bank C (M x d) is
-        still the only stored state; anchors are regenerable like hash functions.
+        this seed. Only the cell bank C is counted in mem_bytes().
     pm_neighbors : int
         (PM mode only) k-NN graph degree for PM diffusion graph.
     pm_iters : int
@@ -213,7 +215,7 @@ class CRISP:
         # Anchor matrix A (M, d) — built lazily when addressing != "hash".
         # Anchors are seeded random unit vectors; they are NOT counted in mem_bytes()
         # because they are regenerable from anchor_seed (like a hash function).
-        # Only the bank C is stored state for budget accounting.
+        # The bank budget excludes the directory, retained vectors and caches.
         self._A: np.ndarray | None = None
 
         # Key directory: keyid -> fact_index
@@ -784,6 +786,7 @@ class CRISP:
         return self.retrieve_1shot(query_key, keyid)
 
     def mem_bytes(self) -> int:
+        """Bank bytes only. Excludes the fact directory, vectors and caches."""
         return self.C.nbytes
 
     def __len__(self) -> int:

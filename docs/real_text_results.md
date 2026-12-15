@@ -1,5 +1,7 @@
 # Real-text validation results (CRISP family + value decoder)
 
+> **Archived evaluation.** This report used 47 outdated labels and process-dependent hash addresses. The earlier oracle result reflects the label mismatch. See the [current evaluation](../README.md#reproduce-the-broader-evaluation) before using these numbers.
+
 *The last pre-publication validation. Honest, and it changed our framing.*
 
 ## Setup
