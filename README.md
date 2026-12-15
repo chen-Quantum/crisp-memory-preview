@@ -14,6 +14,10 @@ python experiments/check_updates.py
 python -m unittest discover -s tests -v
 ```
 
+The command writes `run/paired_updates.csv` by default. Choose another location
+with `--out path/to/file.csv`. The regression test compares predictions to the
+published reference in `results/processed/`, independent of the new file.
+
 The [runner](experiments/check_updates.py) replays each history three ways. The example below uses the Sprint Review key in the [fixture](data/real_text_facts.jsonl). All three runs ask for its platform after the final event.
 
 | History | Event 115 | Event 123 | Decoded answer at 21 cells, seed 0 |
@@ -48,6 +52,6 @@ The [original reports](RESULTS_PREVIEW.md), [technical note](paper/mini_paper.pd
 
 ## What the experiment measures
 
-The budget covers the cell array. The implementation retains a growing directory of key and value vectors, a codebook and decoder caches outside that budget. A comparison with a capped retrieval store therefore cannot establish a total-memory advantage. A known key ID and a closed list of candidate values also make the task easier than answering free-form questions. See [limitations](LIMITATIONS.md) and the [implementation](src/crisp/method.py).
+The budget covers the cell array. The implementation retains a growing directory of key and value vectors, a codebook and decoder caches outside that budget. A comparison with a capped retrieval store therefore cannot establish a total-memory advantage. In the paired test the cached decoder uses the supplied key ID and ignores the question vector. It selects from a closed vocabulary. See [limitations](LIMITATIONS.md) and the [implementation](src/crisp/method.py).
 
 This is a runnable research prototype. The technical note has not been peer reviewed.

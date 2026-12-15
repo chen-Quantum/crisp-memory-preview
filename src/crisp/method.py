@@ -562,7 +562,10 @@ class CRISP:
     # ------------------------------------------------------------------
 
     def write(self, keyid: str, key_vec: np.ndarray, value_vec: np.ndarray, w: float = 1.0):
-        """Insert a new fact or overwrite if keyid exists.
+        """Add a binding to the cells, replacing only the directory entry.
+
+        Repeated writes accumulate in memory. Use update() to subtract the
+        estimated previous binding before inserting the new one.
 
         PM mode: cells are selected using the RAW (un-diffused) key embedding
         (same as CRISP-EA).  This keeps write-time cells stable — they do not
@@ -769,7 +772,9 @@ class CRISP:
         return [(self._facts[i][0], vhat[i]) for i in range(N)]
 
     def query(self, query_key: np.ndarray, keyid: str | None = None) -> np.ndarray:
-        """Full query: AMP if available, else 1-shot. Results are cached."""
+        """Cached AMP uses the supplied known ID and ignores query_key.
+        The one-shot fallback uses the query vector.
+        """
         if (
             self.use_cancellation
             and self.T > 0

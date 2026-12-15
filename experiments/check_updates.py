@@ -2,6 +2,7 @@
 """Compare three histories for the same final answer on every updated key."""
 from __future__ import annotations
 
+import argparse
 import csv
 import sys
 from collections import Counter
@@ -78,9 +79,16 @@ def predictions(seeds=SEEDS, sizes=CELLS):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=REPO / "run" / "paired_updates.csv",
+                        help="CSV destination, separate from the published reference")
+    args = parser.parse_args()
+    path = args.out
+    if path.resolve() == OUTPUT.resolve():
+        parser.error("Choose a new path to keep the published predictions for comparison")
     rows = list(predictions())
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with OUTPUT.open("w", newline="", encoding="utf-8") as fp:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fp:
         writer = csv.DictWriter(fp, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
@@ -94,7 +102,7 @@ def main():
                   f"{len(block) - current - old:7d}")
         print(f"  {len(block)} pairs across {len(SEEDS)} projections of the same "
               f"{len(block) // len(SEEDS)} keys")
-    print("Wrote", OUTPUT.relative_to(REPO))
+    print("Wrote", path)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,14 @@ class LatestValueTests(unittest.TestCase):
                                  {"once": ["write"], "update": ["write", "update"],
                                   "add": ["write", "write"]}[arm])
 
+    def test_cli_preserves_reference(self):
+        process = subprocess.run(
+            [sys.executable, "experiments/check_updates.py", "--out", str(pairs.OUTPUT)],
+            text=True, capture_output=True, cwd=ROOT,
+        )
+        self.assertEqual(process.returncode, 2)
+        self.assertIn("Choose a new path", process.stderr)
+
     def test_replay_paired_predictions(self):
         with pairs.OUTPUT.open(encoding="utf-8") as fp:
             expected = list(csv.DictReader(fp))
