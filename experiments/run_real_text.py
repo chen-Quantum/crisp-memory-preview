@@ -10,7 +10,7 @@ Budget ratios: 0.1, 0.25, 0.5
 Seeds: 0, 1, 2
 
 Outputs (resumable via config-hash deduplication):
-  results/raw/real_text_current.csv
+  results/raw/real_text_current_v2.csv
   results/processed/real_text_current_summary.csv
   results/run_summary_current.json  (real_text block merged)
   results/figures/current/real_text_*.png
@@ -49,7 +49,7 @@ from crisp.metrics import ValueCodebook, decode_value_metrics
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-RAW_CSV = REPO / "results" / "raw" / "real_text_current.csv"
+RAW_CSV = REPO / "results" / "raw" / "real_text_current_v2.csv"
 SUMMARY_CSV = REPO / "results" / "processed" / "real_text_current_summary.csv"
 RUN_JSON = REPO / "results" / "run_summary_current.json"
 FIG_DIR = REPO / "results" / "figures" / "current"

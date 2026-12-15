@@ -1,5 +1,7 @@
 """CPU regression checks for deterministic addressing and update histories."""
 import csv
+
+import numpy as np
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -63,6 +65,14 @@ class LatestValueTests(unittest.TestCase):
                 self.assertEqual([op for op, _ in target],
                                  {"once": ["write"], "update": ["write", "update"],
                                   "add": ["write", "write"]}[arm])
+
+    def test_numerical_ties_use_first_entry(self):
+        values = pairs.ValueCodebook()
+        values.add("first", np.array([1., 0.]))
+        values.add("second", np.array([0., 1.]))
+        for eps in (-1e-15, 0., 1e-15, 5e-13):
+            self.assertEqual(values.decode(np.array([1., 1. + eps]))[1], "first")
+        self.assertEqual(values.decode(np.array([1., 1. + 1e-6]))[1], "second")
 
     def test_cli_preserves_reference(self):
         process = subprocess.run(

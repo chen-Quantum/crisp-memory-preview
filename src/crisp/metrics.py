@@ -259,7 +259,12 @@ class ValueCodebook:
         self._build()
         pred_n = _normalize(pred_vec)
         sims = self._vecs @ pred_n   # (K,)
-        best_idx = int(np.argmax(sims))
+        # Dot products at machine precision may swap order across BLAS
+        # thread counts. Break numerical ties by first insertion, without
+        # using the expected answer or changing well-separated predictions.
+        if not np.all(np.isfinite(sims)):
+            raise ValueError("Non-finite codebook similarities")
+        best_idx = int(np.flatnonzero(sims >= sims.max() - 1e-12)[0])
         return best_idx, self._strings[best_idx], float(sims[best_idx])
 
     def index_of(self, value_string: str) -> int:
