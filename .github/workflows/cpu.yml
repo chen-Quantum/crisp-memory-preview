@@ -1,0 +1,22 @@
+name: Check the CRISP update experiment
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python experiments/check_updates.py --out run/paired_updates.csv
+      - run: cmp run/paired_updates.csv results/processed/paired_updates.csv
+      - run: python -m unittest discover -s tests -v
